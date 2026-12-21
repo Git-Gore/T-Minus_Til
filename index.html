@@ -549,26 +549,10 @@ index.html
       </div>
     </header>
 
-    <section class="command-card">
-      <form class="command-form" id="commandForm">
-        <input
-          type="text"
-          class="command-input"
-          id="commandInput"
-          placeholder='Try: "I replaced the water filter" or "Add smoke detector every 1 year"'
-          autocomplete="off"
-        />
-        <button type="button" id="voiceBtn" title="Voice input (if supported)">🎤</button>
-        <button type="submit" class="primary">Run</button>
-      </form>
-      <div class="command-hint">
-        Examples: <strong>"replaced water filter"</strong> · <strong>"add car oil change every 6 months"</strong> · <strong>"add smoke detector every 1 year"</strong>
-      </div>
-      <div class="toast" id="toast" role="status" aria-live="polite">
-        <span id="toastText"></span>
-        <button type="button" class="toast-undo" id="toastUndoBtn" style="display:none">Undo</button>
-      </div>
-    </section>
+    <div class="toast" id="toast" role="status" aria-live="polite" style="margin-bottom: 14px;">
+      <span id="toastText"></span>
+      <button type="button" class="toast-undo" id="toastUndoBtn" style="display:none">Undo</button>
+    </div>
 
     <section class="stats">
       <div class="stat">
@@ -745,21 +729,21 @@ index.html
         return [
           normalizeTask({
             id: makeId(),
-            name: "Water Filter",
-            intervalValue: 14,
+            name: "Car Oil Change",
+            intervalValue: 90,
             intervalUnit: "days",
-            intervalMs: 14 * UNIT_MS.days,
-            lastReset: now - 5 * UNIT_MS.days,
-            dueAt: now - 5 * UNIT_MS.days + 14 * UNIT_MS.days
+            intervalMs: 90 * UNIT_MS.days,
+            lastReset: now,
+            dueAt: now + 90 * UNIT_MS.days
           }),
           normalizeTask({
             id: makeId(),
-            name: "Aquarium Batteries",
-            intervalValue: 30,
-            intervalUnit: "days",
-            intervalMs: 30 * UNIT_MS.days,
-            lastReset: now - 24 * UNIT_MS.days,
-            dueAt: now - 24 * UNIT_MS.days + 30 * UNIT_MS.days
+            name: "Milk Expires",
+            intervalValue: 1,
+            intervalUnit: "weeks",
+            intervalMs: 1 * UNIT_MS.weeks,
+            lastReset: now,
+            dueAt: now + 1 * UNIT_MS.weeks
           })
         ];
       }
@@ -1255,7 +1239,7 @@ index.html
           addTask(name, val, unit, lastReset);
           showToast(
             dup
-              ? `Added "${name}" (${val} ${unit}) — warning: duplicate name may make voice commands ambiguous.`
+              ? `Added "${name}" (${val} ${unit}) — note: a task with this name already exists.`
               : `Added "${name}" (${val} ${unit}).`,
             dup ? "warn" : "ok"
           );
@@ -1263,119 +1247,6 @@ index.html
 
         closeModal();
       });
-
-      // Exact match first, then longest substring match to prevent "Filter" shadowing "Water Filter"
-      function findBestTask(query) {
-        const q = query.toLowerCase().replace(/\b(the|my|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
-        if (!q) return null;
-
-        const exact = tasks.find((t) => t.name.toLowerCase() === q);
-        if (exact) return exact;
-
-        const matches = tasks
-          .filter((t) => {
-            const tn = t.name.toLowerCase();
-            return tn.includes(q) || q.includes(tn);
-          })
-          .sort((a, b) => b.name.length - a.name.length);
-
-        return matches[0] || null;
-      }
-
-      function parseCommand(input) {
-        const text = input.trim();
-        if (!text) return;
-
-        const delMatch = text.match(/^(?:delete|remove)\s+(.+)$/i);
-        if (delMatch) {
-          const target = findBestTask(delMatch[1]);
-          if (!target) return showToast(`Could not find a task matching "${delMatch[1]}".`, "err");
-          if (confirm(`Delete "${target.name}"?`)) {
-            removeTask(target.id);
-            showToast(`Deleted "${target.name}".`);
-          }
-          return;
-        }
-
-        const addMatch = text.match(
-          /^(?:add|create|new|track)\s+(.+?)\s+(?:every|each)\s+(\d+(?:\.\d+)?)\s+(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\b/i
-        );
-        if (addMatch) {
-          const rawName = addMatch[1].replace(/^(?:the|my|a|an)\s+/i, "").trim();
-          const name = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-          const val = parseFloat(addMatch[2]);
-          const unitKey = addMatch[3].toLowerCase();
-          const dup = hasDuplicateName(name);
-          const created = addTask(name, val, unitKey, Date.now());
-          return showToast(
-            dup
-              ? `Added "${created.name}" (${val} ${created.intervalUnit}) — warning: duplicate name exists.`
-              : `Added "${created.name}" — repeating every ${val} ${created.intervalUnit}.`,
-            dup ? "warn" : "ok"
-          );
-        }
-
-        const resetMatch = text.match(
-          /^(?:i\s+(?:just\s+)?)?(?:replaced|reset|changed|completed|finished|done(?:\s+with)?|refilled|swapped)\s+(.+)$/i
-        );
-        if (resetMatch) {
-          const target = findBestTask(resetMatch[1]);
-          if (!target) return showToast(`Could not find a task matching "${resetMatch[1]}".`, "err");
-          resetTaskById(target.id);
-          return;
-        }
-
-        showToast('Try: "I replaced the water filter" or "Add air filter every 30 days".', "err");
-      }
-
-      document.getElementById("commandForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const input = document.getElementById("commandInput");
-        parseCommand(input.value);
-        input.value = "";
-      });
-
-      // Voice input with proper start/stop toggle guard
-      const voiceBtn = document.getElementById("voiceBtn");
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        const rec = new SpeechRecognition();
-        rec.lang = "en-US";
-        rec.interimResults = false;
-        let isListening = false;
-
-        voiceBtn.addEventListener("click", () => {
-          if (isListening) {
-            rec.stop();
-            return;
-          }
-          try {
-            isListening = true;
-            voiceBtn.textContent = "Listening...";
-            rec.start();
-          } catch (err) {
-            isListening = false;
-            voiceBtn.textContent = "🎤";
-          }
-        });
-        rec.onresult = (event) => {
-          const transcript = event.results[0][0].transcript;
-          document.getElementById("commandInput").value = transcript;
-          parseCommand(transcript);
-          document.getElementById("commandInput").value = "";
-        };
-        rec.onerror = () => {
-          isListening = false;
-          voiceBtn.textContent = "🎤";
-          showToast("Voice input error or permission denied.", "err");
-        };
-        rec.onend = () => {
-          isListening = false;
-          voiceBtn.textContent = "🎤";
-        };
-      } else {
-        voiceBtn.style.display = "none";
-      }
 
       // Export / Import JSON backup
       document.getElementById("exportBtn").addEventListener("click", () => {
