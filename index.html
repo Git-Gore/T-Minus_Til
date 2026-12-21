@@ -1,3 +1,5 @@
+index.html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -408,6 +410,29 @@
       border: 1px dashed var(--border);
       border-radius: var(--radius);
       color: var(--muted);
+    }
+
+    .task-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cat-sprite {
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      background-image: url("./cat-sprite.png");
+      background-repeat: no-repeat;
+      background-size: 400% 100%;
+      image-rendering: pixelated;
+      animation: cat-idle 1.2s steps(4) infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes cat-idle {
+      from { background-position: 0% 0%; }
+      to { background-position: 100% 0%; }
     }
 
     /* Modal */
@@ -881,6 +906,11 @@
         return { dueAt, remainingMs, pct, state, color };
       }
 
+      const CAT_KEYWORDS = /\b(cat|cats|kitten|kittens|kitty|kitties|litter|litterbox|feline)\b/i;
+      function isCatTask(name) {
+        return CAT_KEYWORDS.test(String(name || ""));
+      }
+
       function escapeHtml(str) {
         return String(str).replace(/[&<>"']/g, (c) => ({
           "&": "&amp;",
@@ -906,7 +936,7 @@
           <article class="card ${isOverdue ? "overdue" : st.state === "soon" ? "due-soon" : ""}" data-task-id="${escapeHtml(task.id)}">
             <div class="card-top">
               <div>
-                <div class="task-title">${escapeHtml(task.name)}</div>
+                <div class="task-title-row"><div class="task-title">${escapeHtml(task.name)}</div>${isCatTask(task.name) ? '<span class="cat-sprite" role="img" aria-label="Animated pixel cat"></span>' : ""}</div>
                 <div class="task-cycle">Every ${task.intervalValue} ${escapeHtml(unitLabel)}</div>
               </div>
               <div class="countdown">
@@ -944,7 +974,18 @@
           : `${formatDuration(st.remainingMs)} left`;
         const pctText = isOverdue ? "Overdue" : `${Math.round(st.pct)}% health`;
 
+        const titleRow = cardEl.querySelector(".task-title-row");
         cardEl.querySelector(".task-title").textContent = task.name;
+        const existingCat = titleRow ? titleRow.querySelector(".cat-sprite") : null;
+        if (isCatTask(task.name) && !existingCat && titleRow) {
+          const span = document.createElement("span");
+          span.className = "cat-sprite";
+          span.setAttribute("role", "img");
+          span.setAttribute("aria-label", "Animated pixel cat");
+          titleRow.appendChild(span);
+        } else if (!isCatTask(task.name) && existingCat) {
+          existingCat.remove();
+        }
         cardEl.querySelector(".task-cycle").textContent = `Every ${task.intervalValue} ${unitLabel}`;
 
         const mainEl = cardEl.querySelector(".countdown-main");
@@ -1386,3 +1427,5 @@
   </script>
 </body>
 </html>
+
+Displaying index.html.
